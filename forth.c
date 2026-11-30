@@ -1,12 +1,14 @@
+#include <assert.h>
 #include <ctype.h>
+#include <errno.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/errno.h>
 #include <time.h>
 
 #define NAME_MAX 16
@@ -15,6 +17,7 @@
 #define RSTACK_SIZE 256
 #define FSTACK_SIZE 32
 #define STRING_PAD_SIZE 1024
+#define FILE_PAD_SIZE FOPEN_MAX
 
 const char prelude[] = {
 #embed "prelude.f"
@@ -32,6 +35,7 @@ typedef uintptr_t cell;
 #define F_TRUE ((cell)(-1))
 // Forth bool - convert a C-like bool to a Forth-like one
 #define FBOOL(val) ((val) ? F_TRUE : F_FALSE)
+#define INV_FBOOL(val) ((val) ? F_FALSE : F_TRUE)
 
 // Signed cells are needed for some binary operations (subtraction, comparisons)
 typedef intptr_t scell;
@@ -47,6 +51,14 @@ typedef double real;
 typedef float real;
 #define PRIREAL ".7g"
 #endif
+
+// File access modes
+static const char *
+FAM_RO = "r";
+static const char *
+FAM_WO = "w";
+static const char *
+FAM_RW = "r+";
 
 // Used by the outer interpreter to decide what to do
 typedef enum state {
@@ -137,6 +149,7 @@ cell *dsp = dstack;
 cell *rsp = rstack;
 real *fsp = fstack;
 
+
 // The string pad is used for storing strings that are currently in use
 char string_pad_buf[STRING_PAD_SIZE];
 char *string_pad = string_pad_buf;
@@ -151,6 +164,126 @@ string_pad_write(char *s, size_t n) {
     memcpy(string_pad, s, n);
     string_pad += n;
     return r;
+}
+
+void
+string_pad_reserve(size_t n) {
+    // If the current position + n exceeds the pad, reset
+    if (string_pad + n > string_pad_buf + STRING_PAD_SIZE)
+        string_pad = string_pad_buf;
+}
+
+// The file pad is used for storing open file handles
+
+typedef enum file_owner {
+    FO_FREE = 0,
+    FO_USER = 1,
+    FO_INPUT = 2,
+    FO_PINNED = 3,
+} file_owner_t;
+
+typedef struct file {
+    FILE *file;
+    cell generation;
+    file_owner_t owner;
+} file_t;
+
+file_t file_pad[FILE_PAD_SIZE];
+
+// File pad indexes alone would not be aware of when the file
+// they refer to has been closed. For this reason, we package
+// them into handles, which contain the generation number and
+// the index, so that the reader can check that the file to
+// be used is still valid.
+//
+// The handle consists of an index (lower byte) and generation
+// number (all higher bits).
+typedef cell file_pad_handle;
+#define FILE_PAD_HANDLE_LSHIFT_BITS (8)
+#define FILE_PAD_HANDLE_GENERATION_BITS (sizeof(file_pad_handle) * CHAR_BIT - FILE_PAD_HANDLE_LSHIFT_BITS)
+#define FILE_PAD_GENERATION_MAX ((cell)1 << FILE_PAD_HANDLE_GENERATION_BITS)
+#define FILE_PAD_HANDLE_LOWER_MASK (((cell)1 << FILE_PAD_HANDLE_LSHIFT_BITS) - 1)
+#define FILE_PAD_NO_HANDLE (0)
+static_assert(FILE_PAD_SIZE <= FILE_PAD_HANDLE_LOWER_MASK, "FILE_PAD_SIZE is too large");
+
+static void
+init_file_pad() {
+    for (size_t i = 0; i < FILE_PAD_SIZE; i++) {
+        file_pad[i].file = nullptr;
+        file_pad[i].generation = 1;
+        file_pad[i].owner = FO_FREE;
+    }
+    file_pad[0].file = stdin;
+    file_pad[0].owner = FO_PINNED;
+    file_pad[1].file = stdout;
+    file_pad[1].owner = FO_PINNED;
+    file_pad[2].file = stderr;
+    file_pad[2].owner = FO_PINNED;
+}
+
+static file_pad_handle
+file_pad_index_to_handle(size_t k) {
+    assert(k < FILE_PAD_SIZE);
+    return (file_pad[k].generation << FILE_PAD_HANDLE_LSHIFT_BITS)
+        | (k & FILE_PAD_HANDLE_LOWER_MASK);
+}
+
+static file_t *
+file_pad_get(file_pad_handle handle) {
+    size_t k = handle & FILE_PAD_HANDLE_LOWER_MASK;
+    if (k >= FILE_PAD_SIZE) return nullptr;
+
+    cell generation = handle >> FILE_PAD_HANDLE_LSHIFT_BITS;
+    if (file_pad[k].generation != generation) return nullptr;
+
+    if (file_pad[k].owner == FO_FREE) return nullptr;
+
+    return &file_pad[k];
+}
+
+static size_t
+file_pad_free_slot() {
+    for (size_t i = 0; i < FILE_PAD_SIZE; i++) {
+        if (file_pad[i].owner == FO_FREE) return i;
+    }
+    return FILE_PAD_SIZE;
+}
+
+static cell
+file_pad_open(const char * restrict fn, const char * restrict mode, file_owner_t owner, file_pad_handle *handle) {
+    size_t k = file_pad_free_slot();
+    if (k == FILE_PAD_SIZE) return EMFILE;
+
+    errno = 0;
+    FILE *file = fopen(fn, mode);
+    if (file == nullptr) {
+        *handle = FILE_PAD_NO_HANDLE;
+        return errno;
+    }
+
+
+    file_t *slot = &file_pad[k];
+    slot->owner = owner;
+    slot->file = file;
+
+    *handle = file_pad_index_to_handle(k);
+    return 0;
+}
+
+static cell
+file_pad_close(const file_pad_handle handle) {
+    file_t *slot = file_pad_get(handle);
+    if (slot == nullptr) return EBADF;
+    if (slot->owner == FO_PINNED) return EPERM;
+
+    errno = 0;
+    cell ior = fclose(slot->file) ? errno : 0;
+
+    slot->file = nullptr;
+    slot->generation++;
+    if (slot->generation == FILE_PAD_GENERATION_MAX) slot->generation = 1;
+    slot->owner = FO_FREE;
+    return ior;
 }
 
 #ifdef BOUNDSCHECK
@@ -443,6 +576,8 @@ run(void) {
     uint8_t tok_len, *ptr;
     word_t *w, *ww;
 
+    init_file_pad();
+
     // Interpreter
     word_t *w_halt = create_header("HALT", 4, &&do_halt);
     w_set_hidden(w_halt);
@@ -645,6 +780,18 @@ run(void) {
     create_header("PARSE", 5, &&do_parse);
     create_header(">NUMBER", 7, &&do_to_number);
     create_header(">REAL", 5, &&do_to_real);
+
+    // Files
+    create_header("R/O", 3, &&do_fam_ro);
+    create_header("W/O", 3, &&do_fam_wo);
+    create_header("R/W", 3, &&do_fam_rw);
+    create_header("OPEN-FILE", 9, &&do_open_file);
+    create_header("CLOSE-FILE", 10, &&do_close_file);
+    create_header("READ-FILE", 9, &&do_read_file);
+    create_header("READ-LINE", 9, &&do_read_line);
+    create_header("FILE-SIZE", 9, &&do_file_size);
+    create_header("FILE-POSITION", 13, &&do_file_position);
+    create_header("FILE-REPOSITION", 15, &&do_file_reposition);
 
     static cell exec_buf[2];
     exec_buf[1] = (cell)w_halt;
