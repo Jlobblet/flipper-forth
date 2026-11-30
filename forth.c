@@ -206,6 +206,12 @@ typedef cell file_pad_handle;
 #define FILE_PAD_NO_HANDLE (0)
 static_assert(FILE_PAD_SIZE <= FILE_PAD_HANDLE_LOWER_MASK, "FILE_PAD_SIZE is too large");
 
+static int
+errno_io_fallback(int eno) {
+    if (eno == 0) return EIO;
+    return eno;
+}
+
 static void
 init_file_pad() {
     for (size_t i = 0; i < FILE_PAD_SIZE; i++) {
@@ -258,7 +264,7 @@ file_pad_open(const char * restrict fn, const char * restrict mode, file_owner_t
     FILE *file = fopen(fn, mode);
     if (file == nullptr) {
         *handle = FILE_PAD_NO_HANDLE;
-        return errno;
+        return errno_io_fallback(errno);
     }
 
 
@@ -277,7 +283,7 @@ file_pad_close(const file_pad_handle handle) {
     if (slot->owner == FO_PINNED) return EPERM;
 
     errno = 0;
-    cell ior = fclose(slot->file) ? errno : 0;
+    cell ior = fclose(slot->file) ? errno_io_fallback(errno) : 0;
 
     slot->file = nullptr;
     slot->generation++;
