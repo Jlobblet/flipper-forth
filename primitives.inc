@@ -298,11 +298,11 @@
         NEXT();
     // ( n -- ? )
     do_is_pos:
-        *(dsp - 1) = *(dsp - 1) > 0;
+        *(dsp - 1) = FBOOL(*(scell *)(dsp - 1) > 0);
         NEXT();
     // ( n -- ? )
     do_is_neg:
-        *(dsp - 1) = *(dsp - 1) < 0;
+        *(dsp - 1) = FBOOL(*(scell *)(dsp - 1) < 0);
         NEXT();
     // ( n -- 2n )
     do_mul2:
