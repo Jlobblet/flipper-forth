@@ -406,6 +406,35 @@ failed:
     return eno;
 }
 
+static cell
+file_pad_file_position(file_pad_handle handle, cell *pos) {
+    *pos = 0;
+    file_t *slot = file_pad_get(handle);
+    if (slot == nullptr) return EBADF;
+
+    errno = 0;
+    long curr = ftell(slot->file);
+    if (curr == -1) return errno_io_fallback(errno);
+
+    *pos = (cell)curr;
+    return 0;
+}
+
+static cell
+file_pad_file_reposition(file_pad_handle handle, cell pos) {
+    file_t *slot = file_pad_get(handle);
+    if (slot == nullptr) return EBADF;
+    if (slot->owner == FO_PINNED) return EPERM;
+    if (slot->owner == FO_INPUT) return EINVAL;
+    if (pos > LONG_MAX) return EINVAL;
+
+    errno = 0;
+    if (0 != fseek(slot->file, pos, SEEK_SET))
+        return errno_io_fallback(errno);
+
+    return 0;
+}
+
 #ifdef BOUNDSCHECK
 #define PUSH(name, p, stack, stack_type, size)\
     void\

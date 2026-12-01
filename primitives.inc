@@ -837,7 +837,14 @@
         NEXT();
     // ( fileid -- len ior )
     do_file_position:
+        a = dpop();  // fileid
+        a = file_pad_file_position(a, &aa);
+        dpush(aa);
+        dpush(a);
         NEXT();
-    // ( fileid pos -- ior )
+    // ( pos fileid -- ior )
     do_file_reposition:
+        a = dpop();  // fileid
+        aa = dpop();  // pos
+        dpush(file_pad_file_reposition(a, aa));
         NEXT();
