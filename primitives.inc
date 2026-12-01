@@ -1,3 +1,7 @@
+#define CONSTANT(cons)\
+        dpush(cons);\
+        NEXT();
+
 #define BINOP(op)\
         b = dpop();\
         a = dpop();\
@@ -779,4 +783,44 @@
         *(dsp - 1) = b;
         if (b)
             *fsp++ = fa;
+        NEXT();
+
+    // Files
+    // -----
+    // Files access modes, all ( -- fam )
+    do_fam_ro: CONSTANT(FAM_READ)
+    do_fam_wo: CONSTANT(FAM_WRITE)
+    do_fam_rw: CONSTANT(FAM_READ | FAM_WRITE)
+    do_fam_bin: CONSTANT(FAM_BIN)
+    // Constant streams, all ( -- fileid )
+    do_stdin: CONSTANT(file_pad_index_to_handle(0))
+    do_stdout: CONSTANT(file_pad_index_to_handle(1))
+    do_stderr: CONSTANT(file_pad_index_to_handle(2))
+    // ( c-addr u fam -- fileid ior )
+    do_open_file:
+        a = dpop();  // fam
+        bb = dpop();  // u
+        b = dpop();  // c-addr
+        a = forth_open_file((char *)b, bb, a, FO_USER, &aa);
+        dpush(aa);
+        dpush(a);
+        NEXT();
+    // ( fileid -- ior )
+    do_close_file:
+        dpush(file_pad_close(dpop()));
+        NEXT();
+    // ( c-addr u1 fileid -- u2 ior )
+    do_read_file:
+        NEXT();
+    // ( c-addr u1 fileid -- u2 ior )
+    do_read_line:
+        NEXT();
+    // ( fileid -- len ior )
+    do_file_size:
+        NEXT();
+    // ( fileid -- len ior )
+    do_file_position:
+        NEXT();
+    // ( fileid pos -- ior )
+    do_file_reposition:
         NEXT();

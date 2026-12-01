@@ -11,7 +11,7 @@
 #include <string.h>
 #include <time.h>
 
-#define NAME_MAX 16
+#define WORD_NAME_MAX 16
 #define DICT_SIZE 32768
 #define DSTACK_SIZE 256
 #define RSTACK_SIZE 256
@@ -52,14 +52,6 @@ typedef float real;
 #define PRIREAL ".7g"
 #endif
 
-// File access modes
-static const char *
-FAM_RO = "r";
-static const char *
-FAM_WO = "w";
-static const char *
-FAM_RW = "r+";
-
 // Used by the outer interpreter to decide what to do
 typedef enum state {
     INTERPRET = 0,
@@ -81,7 +73,7 @@ typedef struct word {
     // Length of the name. NB NAME_MAX may be less than UINT8_MAX
     uint8_t length;
     // The name. Not necessarily 0-terminated; use length instead.
-    char name[NAME_MAX];
+    char name[WORD_NAME_MAX];
     // Address of (machine) code to run for code words, or e.g. DOCOL for colon words
     code_t code;
     // Address of code to run if this word has been patched by DOES>
@@ -175,6 +167,31 @@ string_pad_reserve(size_t n) {
 
 // The file pad is used for storing open file handles
 
+typedef enum fam {
+    FAM_READ = 1,
+    FAM_WRITE = 2,
+    FAM_BIN = 4,
+} fam_t;
+
+#define N_FAMS (1 + (FAM_READ | FAM_WRITE | FAM_BIN))
+static const char *
+open_fams[N_FAMS] = {
+    [FAM_READ] = "r",
+    [FAM_WRITE] = "r+",
+    [FAM_READ | FAM_WRITE] = "r+",
+    [FAM_READ | FAM_BIN] = "rb",
+    [FAM_WRITE | FAM_BIN] = "r+b",
+    [FAM_READ | FAM_WRITE | FAM_BIN] = "r+b",
+};
+
+static const char *
+create_fams[N_FAMS] = {
+    [FAM_WRITE] = "w",
+    [FAM_READ | FAM_WRITE] = "w+",
+    [FAM_WRITE | FAM_BIN] = "wb",
+    [FAM_READ | FAM_WRITE | FAM_BIN] = "w+b",
+};
+
 typedef enum file_owner {
     FO_FREE = 0,
     FO_USER = 1,
@@ -258,15 +275,12 @@ file_pad_free_slot() {
 static cell
 file_pad_open(const char * restrict fn, const char * restrict mode, file_owner_t owner, file_pad_handle *handle) {
     size_t k = file_pad_free_slot();
+    *handle = FILE_PAD_NO_HANDLE;
     if (k == FILE_PAD_SIZE) return EMFILE;
 
     errno = 0;
     FILE *file = fopen(fn, mode);
-    if (file == nullptr) {
-        *handle = FILE_PAD_NO_HANDLE;
-        return errno_io_fallback(errno);
-    }
-
+    if (file == nullptr) return errno_io_fallback(errno);
 
     file_t *slot = &file_pad[k];
     slot->owner = owner;
@@ -274,6 +288,21 @@ file_pad_open(const char * restrict fn, const char * restrict mode, file_owner_t
 
     *handle = file_pad_index_to_handle(k);
     return 0;
+}
+
+static cell
+forth_open_file(const char *addr, cell u, cell fam, file_owner_t owner, file_pad_handle *handle) {
+    *handle = FILE_PAD_NO_HANDLE;
+    if (u >= FILENAME_MAX) return ENAMETOOLONG;
+    if (fam >= N_FAMS) return EINVAL;
+
+    const char *mode = open_fams[fam];
+    if (mode == nullptr) return EINVAL;
+
+    char filename[FILENAME_MAX];
+    memcpy(filename, addr, u);
+    filename[u] = '\0';
+    return file_pad_open(filename, mode, owner, handle);
 }
 
 static cell
@@ -581,6 +610,7 @@ run(void) {
     char c, *tok;
     uint8_t tok_len, *ptr;
     word_t *w, *ww;
+    FILE *file;
 
     init_file_pad();
 
@@ -791,6 +821,10 @@ run(void) {
     create_header("R/O", 3, &&do_fam_ro);
     create_header("W/O", 3, &&do_fam_wo);
     create_header("R/W", 3, &&do_fam_rw);
+    create_header("FAM_BIN", 7, &&do_fam_bin);
+    create_header("STDIN", 5, &&do_stdin);
+    create_header("STDOUT", 6, &&do_stdout);
+    create_header("STDERR", 6, &&do_stderr);
     create_header("OPEN-FILE", 9, &&do_open_file);
     create_header("CLOSE-FILE", 10, &&do_close_file);
     create_header("READ-FILE", 9, &&do_read_file);

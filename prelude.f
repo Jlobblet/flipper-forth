@@ -149,6 +149,10 @@ ALIAS NB. \
 : HIDES BEGIN PARSE-NAME HIDES-DISPATCH UNTIL ;
 HIDE HIDES-DISPATCH
 
+\ File handling
+: BIN ( fam1 -- fam2 ) FAM_BIN OR ;
+HIDE FAM_BIN
+
 \ EXPR implementation
 \ -------------------
 
