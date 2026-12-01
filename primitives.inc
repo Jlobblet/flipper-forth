@@ -744,6 +744,15 @@
         rpush(b);
         rpush(a);
         NEXT();
+    // ( limit start -- ) (R: -- limit index | )
+    do_qdo_runtime:
+        a = dpop();  // start
+        b = dpop();  // limit
+        if (a == b) goto do_branch;  // nothing to do, branch past the loop
+        rpush(b);
+        rpush(a);
+        IP++;  // skip the offset
+        NEXT();
     // (R: limit index -- limit index+1 | )
     do_loop_runtime:
         // on match, branch
@@ -753,7 +762,13 @@
         NEXT();
     do_do:
         comma((cell)w_do_runtime);
-        dpush((cell)here);
+        dpush((cell)here);  // patch location
+        NEXT();
+    do_qdo:
+        comma((cell)w_qdo_runtime);
+        dpush((cell)here);  // patch location
+        comma(0);
+        dpush((cell)here);  // loop start, after offset
         NEXT();
     do_loop:
         a = dpop();  // patch location

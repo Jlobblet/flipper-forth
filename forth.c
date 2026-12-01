@@ -1057,9 +1057,12 @@ run(void) {
     w_set_immediate(w_repeat);
     // TODO: consider replacing these with tokeniser and recogniser stacks?
     word_t *w_do_runtime = create_header("(DO)", 4, &&do_do_runtime);
+    word_t *w_qdo_runtime = create_header("(?DO)", 5, &&do_qdo_runtime);
     word_t *w_loop_runtime = create_header("(LOOP)", 6, &&do_loop_runtime);
     word_t *w_do = create_header("DO", 2, &&do_do);
     w_set_immediate(w_do);
+    word_t *w_qdo = create_header("?DO", 3, &&do_qdo);
+    w_set_immediate(w_qdo);
     word_t *w_loop = create_header("LOOP", 4, &&do_loop);
     w_set_immediate(w_loop);
     create_header("I", 1, &&do_i);
