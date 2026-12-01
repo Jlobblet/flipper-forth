@@ -34,6 +34,9 @@
 : ARRAY CREATE CELLS ALLOT DOES> SWAP CELLS + ;
 : CARRAY CREATE ALLOT DOES> + ;
 
+\ Add to an address
+: +! ( n addr -- ) DUP @ ROT + SWAP ! ;
+
 \ Constants for Boolean flags
 0 CONSTANT F
 -1 CONSTANT T
