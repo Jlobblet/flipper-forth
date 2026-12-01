@@ -598,7 +598,7 @@
             printf(" %.*s", ww->length, ww->name);
             if (ww == w_lit)
                 printf(" %" PRIdPTR, (scell)*p++);
-            else if (ww == w_branch || ww == w_0branch || ww == w_loop_runtime)
+            else if (ww == w_branch || ww == w_0branch || ww == w_loop_runtime || ww == w_qdo_runtime)
                 printf(" [%+ld]", (long)((cell *)*p++));
             else if (ww == w_s_quo_runtime) {
                 a = *p++;
@@ -762,6 +762,7 @@
         NEXT();
     do_do:
         comma((cell)w_do_runtime);
+        dpush(0);
         dpush((cell)here);  // patch location
         NEXT();
     do_qdo:
@@ -774,6 +775,8 @@
         a = dpop();  // patch location
         comma((cell)w_loop_runtime);
         comma(a - (cell)here);  // compile offset
+        b = dpop();
+        if (b) *(cell *)b = (cell)here - b;
         NEXT();
     do_i:
         dpush(*(rsp - 1));

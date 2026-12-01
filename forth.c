@@ -1129,7 +1129,7 @@ run(void) {
                     while (*p != (cell)w_exit) {
                         w = (word_t *)*p++;
                         // skip literals, branches, and 0branches
-                        if (w == w_lit || w == w_branch || w == w_0branch || w == w_loop_runtime) p++;
+                        if (w == w_lit || w == w_branch || w == w_0branch || w == w_loop_runtime || w == w_qdo_runtime) p++;
                         // skip strings
                         else if (w == w_s_quo_runtime) {
                             a = *p++;
