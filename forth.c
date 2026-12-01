@@ -548,6 +548,16 @@ push_file_input(file_pad_handle handle) {
     return 0;
 }
 
+static cell
+include_named(const char *addr, cell u) {
+    file_pad_handle h;
+    cell ior = forth_open_file(addr, u, FAM_READ, FO_USER, &h);
+    if (ior != 0) return ior;
+    ior = push_file_input(h);
+    if (ior != 0) file_pad_close(h, FO_USER);
+    return ior;
+}
+
 static void
 reset_input_sources() {
     input_source_t *curr = input_top;
@@ -591,10 +601,10 @@ refill() {
             cell success;
             cell ior = file_pad_read_line(curr->buf, curr->buf_size, curr->fileid, &success, &curr->len);
             if (!success) {
-                if (ior != 0) fprintf(stderr, "Reading fileid %"PRIdPTR":%"PRIdPTR": error %"PRIdPTR"\n", curr->fileid, curr->line, ior);
+                if (ior != 0) fprintf(stderr, "Reading fileid %"PRIdPTR":%"PRIdPTR": error %"PRIdPTR" (%s)\n", curr->fileid, curr->line, ior, strerror((int)ior));
                 input_top = curr->next;
                 ior = file_pad_close(curr->fileid, FO_INPUT);
-                if (ior != 0) fprintf(stderr, "Closing fileid %"PRIdPTR":%"PRIdPTR": error %"PRIdPTR"\n", curr->fileid, curr->line, ior);
+                if (ior != 0) fprintf(stderr, "Closing fileid %"PRIdPTR":%"PRIdPTR": error %"PRIdPTR" (%s)\n", curr->fileid, curr->line, ior, strerror((int)ior));
                 free(curr);
                 continue;
             }
@@ -1020,6 +1030,7 @@ run(void) {
     create_header("STDIN", 5, &&do_stdin);
     create_header("STDOUT", 6, &&do_stdout);
     create_header("STDERR", 6, &&do_stderr);
+    create_header(".IOR", 4, &&do_dot_ior);
     create_header("OPEN-FILE", 9, &&do_open_file);
     create_header("CLOSE-FILE", 10, &&do_close_file);
     create_header("READ-FILE", 9, &&do_read_file);
@@ -1029,6 +1040,7 @@ run(void) {
     create_header("FILE-REPOSITION", 15, &&do_file_reposition);
     create_header("(RESET-INPUT)", 13, &&do_reset_input);
     create_header("(INCLUDE-FILE)", 14, &&do_include_file);
+    create_header("(INCLUDED)", 10, &&do_included);
 
     static cell exec_buf[2];
     exec_buf[1] = (cell)w_halt;

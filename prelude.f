@@ -1,7 +1,8 @@
 : [CHAR] CHAR LIT-COMPILE ; IMMEDIATE
 : (
   1 BEGIN
-    KEY DUP [CHAR] ( =
+    KEY DUP 0= IF 2DROP EXIT THEN
+    DUP [CHAR] ( =
     IF DROP 1+
     ELSE [CHAR] ) = IF 1- THEN THEN
   DUP 0= UNTIL
@@ -382,7 +383,9 @@ HIDES
   ." ? " TYPE CR ;
 
 : QUIT ( -- )
-  \ Start by resetting to interpret mode and clearing the return stack
+  \ Start by resetting the input stack, then resetting to
+  \ interpret mode and clearing the return stack
+  (RESET-INPUT)
   0 STATE !
   RSP0 RSP!
   BEGIN
@@ -405,8 +408,13 @@ HIDE EXPR-BAD
 
 \ A few words that rely on these new mechanisms
 \ Including source
-: INCLUDE-FILE ( fileid -- )
-  (INCLUDE-FILE) 0<> IF ABORT THEN ;
+: ?IO-ERROR ( c-addr u ior -- )
+  ?DUP 0= IF 2DROP EXIT THEN
+  -ROT TYPE ." : " .IOR CR ABORT ;
+
+: INCLUDE-FILE ( fileid -- ) (INCLUDE-FILE) S" INCLUDE-FILE" ROT ?IO-ERROR ;
+: INCLUDED ( c-addr u -- ) 2DUP (INCLUDED) ?IO-ERROR ;
+: INCLUDE ( "name" -- ) PARSE-NAME INCLUDED ;
 
 \ Finally, run it!
 QUIT

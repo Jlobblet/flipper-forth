@@ -800,6 +800,12 @@
     do_stdin: CONSTANT(file_pad_index_to_handle(0))
     do_stdout: CONSTANT(file_pad_index_to_handle(1))
     do_stderr: CONSTANT(file_pad_index_to_handle(2))
+    // Error printing, ( ior -- )
+    do_dot_ior:
+        a = dpop();
+        // We use stdout here because most forth printing is done to stdout currently
+        fputs(strerror((int)a), stdout);
+        NEXT();
     // ( c-addr u fam -- fileid ior )
     do_open_file:
         a = dpop();  // fam
@@ -859,4 +865,10 @@
     // ( fileid -- ior )
     do_include_file:
         dpush(push_file_input(dpop()));
+        NEXT();
+    // ( c-addr u -- ior )
+    do_included:
+        b = dpop();
+        a = dpop();
+        dpush(include_named((const char *)a, b));
         NEXT();
