@@ -109,17 +109,6 @@ FLAGS(w_is_immediate, w_set_immediate, w_clear_immediate, 0)
 FLAGS(w_is_hidden, w_set_hidden, w_clear_hidden, 1)
 FLAGS(w_is_inline, w_set_inline, w_clear_inline, 2)
 
-typedef struct input_source {
-    const char *data;  // characters to parse
-    size_t pos;  // current parse position within data
-    size_t len;  // total length of data
-    cell from_stdin;  // if true, refill from stdin into buf when exhausted
-    cell owned;  // if true, free(data) when popped
-    char *buf;   // buffer backing data, for stdin sources
-    size_t buf_size;
-    struct input_source *next;
-} input_source_t;
-
 // Globals and stack operations
 // ----------------------------
 
@@ -223,25 +212,13 @@ typedef cell file_pad_handle;
 #define FILE_PAD_NO_HANDLE (0)
 static_assert(FILE_PAD_SIZE <= FILE_PAD_HANDLE_LOWER_MASK, "FILE_PAD_SIZE is too large");
 
+static file_pad_handle
+stdin_handle;
+
 static int
 errno_io_fallback(int eno) {
     if (eno == 0) return EIO;
     return eno;
-}
-
-static void
-init_file_pad() {
-    for (size_t i = 0; i < FILE_PAD_SIZE; i++) {
-        file_pad[i].file = nullptr;
-        file_pad[i].generation = 1;
-        file_pad[i].owner = FO_FREE;
-    }
-    file_pad[0].file = stdin;
-    file_pad[0].owner = FO_PINNED;
-    file_pad[1].file = stdout;
-    file_pad[1].owner = FO_PINNED;
-    file_pad[2].file = stderr;
-    file_pad[2].owner = FO_PINNED;
 }
 
 static file_pad_handle
@@ -306,10 +283,10 @@ forth_open_file(const char *addr, cell u, cell fam, file_owner_t owner, file_pad
 }
 
 static cell
-file_pad_close(const file_pad_handle handle) {
+file_pad_close(const file_pad_handle handle, file_owner_t accepted_owner) {
     file_t *slot = file_pad_get(handle);
     if (slot == nullptr) return EBADF;
-    if (slot->owner == FO_PINNED) return EPERM;
+    if (slot->owner != accepted_owner) return EPERM;
 
     errno = 0;
     cell ior = fclose(slot->file) ? errno_io_fallback(errno) : 0;
@@ -335,7 +312,7 @@ file_pad_read_file(char *dest, cell count, file_pad_handle handle, cell *n_read)
 }
 
 static cell
-file_pad_read_line(char *dest, cell count, file_pad_handle handle, cell *success_flag, cell *n_read) {
+file_pad_read_line(char *dest, cell count, file_pad_handle handle, cell *success_flag, size_t *n_read) {
     *n_read = 0;
     *success_flag = F_FALSE;
     file_t *slot = file_pad_get(handle);
@@ -435,6 +412,23 @@ file_pad_file_reposition(file_pad_handle handle, cell pos) {
     return 0;
 }
 
+static void
+init_file_pad() {
+    for (size_t i = 0; i < FILE_PAD_SIZE; i++) {
+        file_pad[i].file = nullptr;
+        file_pad[i].generation = 1;
+        file_pad[i].owner = FO_FREE;
+    }
+    file_pad[0].file = stdin;
+    file_pad[0].owner = FO_PINNED;
+    file_pad[1].file = stdout;
+    file_pad[1].owner = FO_PINNED;
+    file_pad[2].file = stderr;
+    file_pad[2].owner = FO_PINNED;
+
+    stdin_handle = file_pad_index_to_handle(0);
+}
+
 #ifdef BOUNDSCHECK
 #define PUSH(name, p, stack, stack_type, size)\
     void\
@@ -476,69 +470,155 @@ STACK_OPS(fpush, fpop, fsp, fstack, real, FSTACK_SIZE)
 // I/O
 // ---
 
+typedef struct input_source {
+    const char *data;  // characters to parse
+    size_t pos;  // current parse position within data
+    size_t len;  // total length of data
+    file_pad_handle fileid;  // source of the input; FILE_PAD_NO_HANDLE for strings
+    cell owned;  // if true, free(data) when popped
+    size_t buf_size;
+    cell line;
+    struct input_source *next;
+    char buf[];  // flexible array
+} input_source_t;
+
 // The input buffer stores each line before it is tokenised; input_pos is the current
 // pointer into it.
 
 input_source_t *input_top = nullptr;
-char stdin_buf[1024];
+#define INPUT_SOURCE_FILE_BUF_SIZE (1024)
 
-void
+cell
 push_string_input(const char *s, size_t len) {
     input_source_t *src = malloc(sizeof *src);
+    if (src == nullptr) return ENOMEM;
     *src = (input_source_t){
         .data = s,
         .pos = 0,
         .len = len,
-        .from_stdin = F_FALSE,
+        .fileid = FILE_PAD_NO_HANDLE,
         .owned = F_FALSE,
-        .buf = nullptr,
+        .line = 0,
         .next = input_top,
     };
     input_top = src;
-}
-
-void
-push_stdin_input(void) {
-    input_source_t *src = malloc(sizeof *src);
-    *src = (input_source_t){
-        .data = stdin_buf,
-        .pos = 0,
-        .len = 0,
-        .from_stdin = F_TRUE,
-        .owned = F_FALSE,
-        .buf = stdin_buf,
-        .buf_size = 1024,
-        .next = input_top,
-    };
-    input_top = src;
+    return 0;
 }
 
 cell
-refill(void) {
-    // Pop exhausted non-stdin sources
-    while (input_top && !input_top->from_stdin && input_top->pos >= input_top->len) {
-        input_source_t *done = input_top;
-        input_top = done->next;
-        if (done->owned) free((void *)done->data);
-        free(done);
+push_stdin_input() {
+    input_source_t *src = malloc(sizeof *src + INPUT_SOURCE_FILE_BUF_SIZE);
+    if (src == nullptr) return ENOMEM;
+
+    *src = (input_source_t){
+        .pos = 0,
+        .len = 0,
+        .fileid = stdin_handle,
+        .owned = F_FALSE,
+        .buf_size = INPUT_SOURCE_FILE_BUF_SIZE,
+        .line = 0,
+        .next = input_top,
+    };
+    src->data = src->buf;
+    input_top = src;
+    return 0;
+}
+
+cell
+push_file_input(file_pad_handle handle) {
+    file_t *slot = file_pad_get(handle);
+    if (slot == nullptr) return EBADF;
+    if (slot->owner != FO_USER) return EPERM;
+
+    input_source_t *src = malloc(sizeof *src + INPUT_SOURCE_FILE_BUF_SIZE);
+    if (src == nullptr) return ENOMEM;
+    slot->owner = FO_INPUT;
+
+    *src = (input_source_t){
+        .pos = 0,
+        .len = 0,
+        .fileid = handle,
+        .owned = F_FALSE,
+        .buf_size = INPUT_SOURCE_FILE_BUF_SIZE,
+        .line = 0,
+        .next = input_top,
+    };
+    src->data = src->buf;
+    input_top = src;
+    return 0;
+}
+
+static void
+reset_input_sources() {
+    input_source_t *curr = input_top;
+    while (curr->next != nullptr) {
+        if (curr->fileid == FILE_PAD_NO_HANDLE) {
+            if (curr->owned == F_TRUE) free((void *)curr->data);
+        } else if (curr->fileid && curr->fileid != stdin_handle) {
+            file_pad_close(curr->fileid, FO_INPUT);
+        } else {
+            fprintf(stderr, "Unexpected input source\n");
+            abort();
+        }
+        input_top = curr->next;
+        free(curr);
+        curr = input_top;
     }
-    if (!input_top) return F_FALSE;  // shouldn't happen if stdin is at the bottom
- 
-    if (input_top->from_stdin && input_top->pos >= input_top->len) {
-        // Need to read a fresh line from stdin
+
+    // Throw away the rest of stdin
+    input_top->pos = input_top->len;
+}
+
+cell
+refill() {
+    while (input_top != nullptr) {
+        // Return if there is still input remaining
+        if (input_top->pos < input_top->len) return F_TRUE;
+
+        // Now decide what to do based on input type
+        // String: pop and free
+        // File: read next line until EOF, then pop and close
+        // Stdin: go back to the terminal
+        input_source_t *curr = input_top;
+        if (curr->fileid == FILE_PAD_NO_HANDLE) {
+            input_top = curr->next;
+            if (curr->owned == F_TRUE) free((void *)curr->data);
+            free(curr);
+            continue;
+        }
+
+        if (curr->fileid && curr->fileid != stdin_handle) {
+            cell success;
+            cell ior = file_pad_read_line(curr->buf, curr->buf_size, curr->fileid, &success, &curr->len);
+            if (!success) {
+                if (ior != 0) fprintf(stderr, "Reading fileid %"PRIdPTR":%"PRIdPTR": error %"PRIdPTR"\n", curr->fileid, curr->line, ior);
+                input_top = curr->next;
+                ior = file_pad_close(curr->fileid, FO_INPUT);
+                if (ior != 0) fprintf(stderr, "Closing fileid %"PRIdPTR":%"PRIdPTR": error %"PRIdPTR"\n", curr->fileid, curr->line, ior);
+                free(curr);
+                continue;
+            }
+            curr->pos = 0;
+            curr->line++;
+            continue;
+        }
+
+        // TODO: update to use file_pad
         printf("ff> ");
         fflush(stdout);
         if (!fgets(input_top->buf, (int)input_top->buf_size, stdin)) return F_FALSE;
         input_top->pos = 0;
         input_top->len = strlen(input_top->buf);
     }
-    return F_TRUE;
+    // This should never happen as stdin is at the bottom of the stack
+    printf("input_top was exhausted\n");
+    abort();
 }
 
 cell
 key(void) {
     if (!input_top) return F_FALSE;
-    while (input_top->pos >= input_top->len) refill();
+    while (input_top->pos >= input_top->len) if (refill() == F_FALSE) return F_FALSE;
     return (cell)input_top->data[input_top->pos++];
 }
 
@@ -802,6 +882,7 @@ run(void) {
     create_header("2+", 2, &&do_2p);
     create_header("2-", 2, &&do_2m);
     create_header("0=", 2, &&do_0eq);
+    create_header("0<>", 3, &&do_0neq);
     create_header("0<", 2, &&do_is_neg);
     create_header("0>", 2, &&do_is_pos);
     create_header("2*", 2, &&do_mul2);
@@ -946,6 +1027,8 @@ run(void) {
     create_header("FILE-SIZE", 9, &&do_file_size);
     create_header("FILE-POSITION", 13, &&do_file_position);
     create_header("FILE-REPOSITION", 15, &&do_file_reposition);
+    create_header("(RESET-INPUT)", 13, &&do_reset_input);
+    create_header("(INCLUDE-FILE)", 14, &&do_include_file);
 
     static cell exec_buf[2];
     exec_buf[1] = (cell)w_halt;
@@ -955,8 +1038,8 @@ run(void) {
         goto *((word_t *)W)->code; \
     } while(0)
 
-    push_stdin_input();
-    push_string_input(prelude, sizeof(prelude));
+    if (0 != push_stdin_input()) abort();
+    if (0 != push_string_input(prelude, sizeof(prelude))) abort();
     goto xt_interpret; // kick off
 
     #include "primitives.inc"

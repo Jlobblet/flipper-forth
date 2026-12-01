@@ -301,6 +301,10 @@
         *(dsp - 1) = *(dsp - 1) == 0;
         NEXT();
     // ( n -- ? )
+    do_0neq:
+        *(dsp - 1) = *(dsp - 1) != 0;
+        NEXT();
+    // ( n -- ? )
     do_is_pos:
         *(dsp - 1) = FBOOL(*(scell *)(dsp - 1) > 0);
         NEXT();
@@ -807,7 +811,7 @@
         NEXT();
     // ( fileid -- ior )
     do_close_file:
-        dpush(file_pad_close(dpop()));
+        dpush(file_pad_close(dpop(), FO_USER));
         NEXT();
     // ( c-addr u1 fileid -- u2 ior )
     do_read_file:
@@ -847,4 +851,12 @@
         a = dpop();  // fileid
         aa = dpop();  // pos
         dpush(file_pad_file_reposition(a, aa));
+        NEXT();
+    // ( -- )
+    do_reset_input:
+        reset_input_sources();
+        NEXT();
+    // ( fileid -- ior )
+    do_include_file:
+        dpush(push_file_input(dpop()));
         NEXT();

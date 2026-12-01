@@ -403,5 +403,10 @@ HIDES
   QUIT ;
 HIDE EXPR-BAD
 
+\ A few words that rely on these new mechanisms
+\ Including source
+: INCLUDE-FILE ( fileid -- )
+  (INCLUDE-FILE) 0<> IF ABORT THEN ;
+
 \ Finally, run it!
 QUIT
