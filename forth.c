@@ -365,6 +365,47 @@ file_pad_read_line(char *dest, cell count, file_pad_handle handle, cell *success
     return 0;
 }
 
+static cell
+file_pad_file_size(file_pad_handle handle, cell *len) {
+    *len = 0;
+    file_t *slot = file_pad_get(handle);
+    if (slot == nullptr) return EBADF;
+
+    errno = 0;
+    long curr = ftell(slot->file);
+    if (curr == -1)
+        return errno_io_fallback(errno);
+
+    // From this point onwards, we jump to failed on failure
+
+    int eno;
+    errno = 0;
+    if (0 != fseek(slot->file, 0, SEEK_END)) {
+        eno = errno_io_fallback(errno);
+        goto failed;
+    }
+
+    errno = 0;
+    long size = ftell(slot->file);
+    if (size == -1) {
+        eno = errno_io_fallback(errno);
+        goto failed;
+    }
+
+    errno = 0;
+    if (0 != fseek(slot->file, curr, SEEK_SET)) {
+        eno = errno_io_fallback(errno);
+        goto failed;
+    }
+
+    // Only write to len when everything has succeeded
+    *len = (cell)size;
+    return 0;
+failed:
+    fseek(slot->file, curr, SEEK_SET);
+    return eno;
+}
+
 #ifdef BOUNDSCHECK
 #define PUSH(name, p, stack, stack_type, size)\
     void\

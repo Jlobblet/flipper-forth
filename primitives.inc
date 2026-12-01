@@ -830,6 +830,10 @@
         NEXT();
     // ( fileid -- len ior )
     do_file_size:
+        a = dpop();  // fileid
+        a = file_pad_file_size(a, &aa);
+        dpush(aa);
+        dpush(a);
         NEXT();
     // ( fileid -- len ior )
     do_file_position:
