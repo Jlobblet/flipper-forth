@@ -58,7 +58,7 @@ typedef enum state {
     COMPILE = 1
 } state_t;
 
-state_t state = INTERPRET;
+cell state = INTERPRET;
 
 // A word is an entry in the dictionary that can be executed
 typedef struct word {
