@@ -60,6 +60,9 @@ typedef enum state {
 
 cell state = INTERPRET;
 
+// The current base
+static cell base = 10;
+
 // A word is an entry in the dictionary that can be executed
 typedef struct word {
     // Link to the previous word. For the last word, this will be nullptr.
@@ -707,6 +710,30 @@ parse_real(const char *s, uint8_t len, real *out) {
     return F_TRUE;
 }
 
+// Char to int value in a given base
+static int
+digit_value(char c, cell base) {
+    cell d;
+    if (c >= '0' && c <= '9') d = c - '0';
+    else if (c >= 'A' && c <= 'Z') d = c - 'A' + 10;
+    else if (c >= 'a' && c <= 'z') d = c - 'a' + 10;
+    else return -1;
+    return d < base ? (int)d : -1;
+}
+
+// Accumulate digits into *acc until reaching a nondigit in this base, then stop
+// Overflow wraps
+static void
+to_number(cell *acc, cell *addr, cell *len, cell base) {
+    while (*len > 0) {
+        int d = digit_value(*(const char *)*addr, base);
+        if (d < 0) break;
+        *acc = *acc * base + (cell)d;
+        (*addr)++;
+        (*len)--;
+    }
+}
+
 cell
 word(char **tok, uint8_t *tok_len, const char *error) {
     while (!parse_token(tok, tok_len)) {
@@ -1030,12 +1057,14 @@ run(void) {
     w_set_immediate(w_repeat);
 
     // Parsing
+    create_header("BASE", 4, &&do_base);
     create_header("REFILL", 6, &&do_refill);
     create_header("KEY", 3, &&do_key);
     create_header("PARSE-NAME", 10, &&do_parse_name);
     create_header("PARSE", 5, &&do_parse);
     create_header(">NUMBER", 7, &&do_to_number);
-    create_header(">REAL", 5, &&do_to_real);
+    create_header("NUMBER?", 7, &&do_parse_number);
+    create_header("REAL?", 5, &&do_parse_real);
 
     // Files
     create_header("R/O", 3, &&do_fam_ro);

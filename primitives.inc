@@ -740,6 +740,10 @@
 
     // Parsing
     // -------
+    // ( -- addr )
+    do_base:
+        dpush((cell)&base);
+        NEXT();
     // ( -- ? )
     do_refill:
         dpush(refill());
@@ -765,8 +769,19 @@
         dpush(a);
         dpush(b);
         NEXT();
-    // ( addr len -- n true | false )
+    // ( u1 c-addr1 n1 -- u2 c-addr2 n2 )
+    // Single-cell accumulator, unlike the standard's double cell
     do_to_number:
+        bb = dpop();  // n1
+        b = dpop();   // c-addr1
+        a = dpop();   // u1
+        to_number(&a, &b, &bb, base);
+        dpush(a);
+        dpush(b);
+        dpush(bb);
+        NEXT();
+    // ( addr len -- n true | false )
+    do_parse_number:
         tok = (char *)*(dsp - 2);
         tok_len = (uint8_t)*(dsp - 1);
         b = parse_number(tok, tok_len, &sa);
@@ -779,7 +794,7 @@
         }
         NEXT();
     // ( addr len -- true | false ) (F: -- n | )
-    do_to_real:
+    do_parse_real:
         tok = (char *)*(dsp - 2);
         tok_len = (uint8_t)*(dsp - 1);
         b = parse_real(tok, tok_len, &fa);
