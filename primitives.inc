@@ -811,9 +811,22 @@
         NEXT();
     // ( c-addr u1 fileid -- u2 ior )
     do_read_file:
+        a = dpop();  // fileid
+        bb = dpop();  // u1
+        b = dpop();  // c-addr
+        a = file_pad_read_file((char *)b, bb, a, &aa);
+        dpush(aa);
+        dpush(a);
         NEXT();
-    // ( c-addr u1 fileid -- u2 ior )
+    // ( c-addr u1 fileid -- u2 success? ior )
     do_read_line:
+        a = dpop();  // fileid
+        bb = dpop();  // u1
+        b = dpop();  // c-addr
+        a = file_pad_read_line((char *)b, bb, a, &bb, &aa);
+        dpush(aa);
+        dpush(bb);
+        dpush(a);
         NEXT();
     // ( fileid -- len ior )
     do_file_size:

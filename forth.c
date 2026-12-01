@@ -321,6 +321,50 @@ file_pad_close(const file_pad_handle handle) {
     return ior;
 }
 
+static cell
+file_pad_read_file(char *dest, cell count, file_pad_handle handle, cell *n_read) {
+    *n_read = 0;
+    file_t *slot = file_pad_get(handle);
+    if (slot == nullptr) return EBADF;
+
+    clearerr(slot->file);
+    errno = 0;
+    *n_read = fread(dest, 1, count, slot->file);
+    if (ferror(slot->file)) return errno_io_fallback(errno);
+    return 0;
+}
+
+static cell
+file_pad_read_line(char *dest, cell count, file_pad_handle handle, cell *success_flag, cell *n_read) {
+    *n_read = 0;
+    *success_flag = F_FALSE;
+    file_t *slot = file_pad_get(handle);
+    if (slot == nullptr) return EBADF;
+
+    clearerr(slot->file);
+    bool saw_newline = false;
+    while (*n_read < count) {
+        errno = 0;
+        int i = getc(slot->file);
+        if (i == EOF) {
+            // getc returns EOF for errors as well as end of file
+            if (ferror(slot->file)) return errno_io_fallback(errno);
+            // EOF is only a failure if nothing was read
+            if (*n_read == 0) return 0;
+            break;
+        }
+        if (i == '\n') {
+            saw_newline = true;
+            break;
+        }
+        dest[(*n_read)++] = (char)i;
+    }
+    if (saw_newline && *n_read > 0 && dest[*n_read - 1] == '\r')
+        (*n_read)--;
+    *success_flag = F_TRUE;
+    return 0;
+}
+
 #ifdef BOUNDSCHECK
 #define PUSH(name, p, stack, stack_type, size)\
     void\
