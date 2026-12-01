@@ -613,14 +613,29 @@ refill() {
             continue;
         }
 
-        // TODO: update to use file_pad
-        printf("ff> ");
-        fflush(stdout);
-        if (!fgets(input_top->buf, (int)input_top->buf_size, stdin)) return F_FALSE;
-        input_top->pos = 0;
-        input_top->len = strlen(input_top->buf);
+        if (curr->fileid == stdin_handle) {
+            printf("ff> ");
+            fflush(stdout);
+        }
+        cell success, n;
+        cell ior = file_pad_read_line(curr->buf, curr->buf_size, curr->fileid, &success, &n);
+        if (success) {
+            curr->pos = 0;
+            curr->len = n;
+            curr->line++;
+            continue;
+        }
+
+        if (ior != 0) fprintf(stderr, "Error reading input from stdin: error %"PRIdPTR" (%s)\n", ior, strerror((int)ior));
+
+        // If the bottom source is empty, no more input
+        if (curr->next == nullptr) return F_FALSE;
+        input_top = curr->next;
+        ior = file_pad_close(curr->fileid, FO_INPUT);
+        if (ior != 0) fprintf(stderr, "Closing fileid %"PRIdPTR":%"PRIdPTR": error %"PRIdPTR" (%s)\n", curr->fileid, curr->line, ior, strerror((int)ior));
+        free(curr);
     }
-    // This should never happen as stdin is at the bottom of the stack
+    // This should hopefully never happen as stdin is at the bottom of the stack
     printf("input_top was exhausted\n");
     abort();
 }
