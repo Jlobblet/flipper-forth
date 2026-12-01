@@ -1055,6 +1055,19 @@ run(void) {
     w_set_immediate(w_while);
     word_t *w_repeat = create_header("REPEAT", 6, &&do_repeat);
     w_set_immediate(w_repeat);
+    // TODO: consider replacing these with tokeniser and recogniser stacks?
+    word_t *w_do_runtime = create_header("(DO)", 4, &&do_do_runtime);
+    w_set_immediate(w_do_runtime);
+    word_t *w_loop_runtime = create_header("(LOOP)", 6, &&do_loop_runtime);
+    w_set_immediate(w_loop_runtime);
+    word_t *w_do = create_header("DO", 2, &&do_do);
+    w_set_immediate(w_do);
+    word_t *w_loop = create_header("LOOP", 4, &&do_loop);
+    w_set_immediate(w_loop);
+    create_header("I", 1, &&do_i);
+    create_header("J", 1, &&do_j);
+    create_header("K", 1, &&do_k);
+    create_header("UNLOOP", 6, &&do_unloop);
 
     // Parsing
     create_header("BASE", 4, &&do_base);

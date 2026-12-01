@@ -737,6 +737,42 @@
         comma(b - (cell)here);
         *(cell *)a = (cell)here - a;
         NEXT();
+    // ( limit start -- ) (R: -- limit index )
+    do_do_runtime:
+        a = dpop();  // start
+        b = dpop();  // index
+        rpush(b);
+        rpush(a);
+        NEXT();
+    // (R: limit index -- limit index+1 | )
+    do_loop_runtime:
+        // on match, branch
+        if (++*(rsp - 1) != *(rsp - 2)) goto do_branch;
+        rsp -= 2;  // drop limit and index
+        IP++;  // skip branch offset
+        NEXT();
+    do_do:
+        comma((cell)w_do_runtime);
+        dpush((cell)here);
+        NEXT();
+    do_loop:
+        a = dpop();  // patch location
+        comma((cell)w_loop_runtime);
+        comma(a - (cell)here);  // compile offset
+        NEXT();
+    do_i:
+        dpush(*(rsp - 1));
+        NEXT();
+    do_j:
+        dpush(*(rsp - 3));
+        NEXT();
+    do_k:
+        dpush(*(rsp - 5));
+        NEXT();
+    do_unloop:
+        // Drop limit and index
+        rsp -= 2;
+        NEXT();
 
     // Parsing
     // -------
