@@ -1057,9 +1057,7 @@ run(void) {
     w_set_immediate(w_repeat);
     // TODO: consider replacing these with tokeniser and recogniser stacks?
     word_t *w_do_runtime = create_header("(DO)", 4, &&do_do_runtime);
-    w_set_immediate(w_do_runtime);
     word_t *w_loop_runtime = create_header("(LOOP)", 6, &&do_loop_runtime);
-    w_set_immediate(w_loop_runtime);
     word_t *w_do = create_header("DO", 2, &&do_do);
     w_set_immediate(w_do);
     word_t *w_loop = create_header("LOOP", 4, &&do_loop);
@@ -1128,7 +1126,7 @@ run(void) {
                     while (*p != (cell)w_exit) {
                         w = (word_t *)*p++;
                         // skip literals, branches, and 0branches
-                        if (w == w_lit || w == w_branch || w == w_0branch) p++;
+                        if (w == w_lit || w == w_branch || w == w_0branch || w == w_loop_runtime) p++;
                         // skip strings
                         else if (w == w_s_quo_runtime) {
                             a = *p++;

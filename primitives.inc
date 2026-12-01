@@ -598,7 +598,7 @@
             printf(" %.*s", ww->length, ww->name);
             if (ww == w_lit)
                 printf(" %" PRIdPTR, (scell)*p++);
-            else if (ww == w_branch || ww == w_0branch)
+            else if (ww == w_branch || ww == w_0branch || ww == w_loop_runtime)
                 printf(" [%+ld]", (long)((cell *)*p++));
             else if (ww == w_s_quo_runtime) {
                 a = *p++;
@@ -740,7 +740,7 @@
     // ( limit start -- ) (R: -- limit index )
     do_do_runtime:
         a = dpop();  // start
-        b = dpop();  // index
+        b = dpop();  // limit
         rpush(b);
         rpush(a);
         NEXT();
