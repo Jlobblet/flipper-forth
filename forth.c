@@ -12,7 +12,7 @@
 #include <time.h>
 
 #define WORD_NAME_MAX 16
-#define DICT_SIZE 32768
+#define DICT_SIZE 268435456
 #define DSTACK_SIZE 256
 #define RSTACK_SIZE 256
 #define FSTACK_SIZE 32
