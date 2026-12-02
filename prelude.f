@@ -53,7 +53,7 @@
 \ Now we have line comments too!
 
 : FORGETX DUP @ LATEST ! HERE ! ;
-: FORGETLAST LATEST FORGETX ;
+: FORGETLAST LATEST @ FORGETX ;
 : FORGET NEXT-TOKEN FIND IF FORGETX ELSE 2DROP THEN ;
 
 \ Words for entering compile mode for immediate execution
