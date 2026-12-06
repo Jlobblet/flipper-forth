@@ -421,6 +421,16 @@
         b = dpop();
         printf("%.*s", (int)a, (char *)b);
         NEXT();
+    // ( c-addr u char -- )
+    do_fill:
+        memset(*(char **)(dsp - 3), (int)*(dsp - 1), (size_t)*(dsp - 2));
+        dsp -= 3;
+        NEXT();
+    // ( addr-1 addr-2 u -- )
+    do_move:
+        memmove(*(void **)(dsp - 2), *(void **)(dsp - 3), (size_t)*(dsp - 1));
+        dsp -= 3;
+        NEXT();
 
     // Word defining
     // -------------

@@ -980,13 +980,15 @@ run(void) {
     create_header("RSHIFT", 6, &&do_rshift);
     create_header("POPCNT", 6, &&do_popcnt);
 
-    // Strings
+    // Strings and memory
     word_t *w_s_quo = create_header("S\"", 2, &&do_s_quo);
     w_set_immediate(w_s_quo);
     word_t *w_s_quo_runtime = create_header("(S\")", 4, &&do_s_quo_runtime);
     w_set_hidden(w_s_quo_runtime);
     create_header("EMIT", 4, &&do_emit);
     create_header("TYPE", 4, &&do_type);
+    create_header("FILL", 4, &&do_fill);
+    create_header("MOVE", 4, &&do_move);
 
     // Word defining
     word_t *w_docol = create_header("DOCOL", 5, &&do_docol);

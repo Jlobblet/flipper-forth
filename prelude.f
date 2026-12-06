@@ -86,11 +86,11 @@ ALIAS (R: ( IMMEDIATE
 : ." POSTPONE S" STATE @ IF POSTPONE TYPE ELSE TYPE THEN ; IMMEDIATE
 
 \ Some string printing utilities now
-0X20 CONSTANT BL ;
+0X20 CONSTANT BL
 : SPACE BL EMIT ;
 : CR 0XA EMIT ;
 \ Print n spaces
-: SPACES ( n -- ) BEGIN DUP WHILE SPACE 1- REPEAT DROP ;
+: SPACES ( n -- ) 0 ?DO SPACE LOOP ;
 
 : ABS ( n -- |n| ) DUP 0< IF NEGATE THEN ;
 
@@ -144,6 +144,10 @@ ALIAS (R: ( IMMEDIATE
     -ROT 2DUP C@ SWAP C@ <> IF 3DROP F EXIT THEN
     1+ SWAP 1+ ROT 1-
   REPEAT 3DROP T ;
+
+\ Memory operations
+: ERASE 0 FILL ;
+: BLANK BL FILL ;
 
 \ Convenience to hide many things
 : HIDES-DISPATCH ( addr len -- ? )
