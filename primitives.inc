@@ -378,6 +378,11 @@
         *(dsp - 2) >>= *(dsp - 1);
         dsp--;
         NEXT();
+    do_popcnt:
+        for (a = 0, b = dpop(); b; ++a)
+            b &= b - 1;
+        dpush(a);
+        NEXT();
 
     // Strings
     // -------

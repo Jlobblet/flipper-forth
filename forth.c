@@ -978,6 +978,7 @@ run(void) {
     create_header("INVERT", 6, &&do_invert);
     create_header("LSHIFT", 6, &&do_lshift);
     create_header("RSHIFT", 6, &&do_rshift);
+    create_header("POPCNT", 6, &&do_popcnt);
 
     // Strings
     word_t *w_s_quo = create_header("S\"", 2, &&do_s_quo);
