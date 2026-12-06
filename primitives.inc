@@ -259,6 +259,13 @@
         dpush(aa);
         NEXT();
     do_mod: SBINOP(%)
+    // ( n1 n2 -- rem quot )
+    do_div_mod:
+        b = dpop();
+        a = dpop();
+        dpush((cell)((scell)a % (scell)b));
+        dpush((cell)((scell)a / (scell)b));
+        NEXT();
     do_modpow:
         bb = dpop();  // mod
         b = dpop();   // exp
