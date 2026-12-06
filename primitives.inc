@@ -617,7 +617,7 @@
             printf(" %.*s", ww->length, ww->name);
             if (ww == w_lit)
                 printf(" %" PRIdPTR, (scell)*p++);
-            else if (ww == w_branch || ww == w_0branch || ww == w_loop_runtime || ww == w_qdo_runtime)
+            else if (ww == w_branch || ww == w_0branch || ww == w_loop_runtime || ww == w_plus_loop_runtime || ww == w_qdo_runtime)
                 printf(" [%+ld]", (long)((cell *)*p++));
             else if (ww == w_s_quo_runtime) {
                 a = *p++;
@@ -778,6 +778,24 @@
         if (++*(rsp - 1) != *(rsp - 2)) goto do_branch;
         rsp -= 2;  // drop limit and index
         IP++;  // skip branch offset
+        NEXT();
+    // ( n -- ) (R: limit index -- limit index+n | )
+    do_plus_loop_runtime:
+        a = *(rsp - 1) - *(rsp - 2);  // index - limit, before stepping
+        b = dpop();  // step
+        *(rsp - 1) += b;
+        // Stop when (index - limit) changes sign while moving towards zero.
+        // A sign change while moving away is just wraparound, so keep looping.
+        if ((scell)(a ^ (a + b)) >= 0 || (scell)(a ^ b) >= 0) goto do_branch;
+        rsp -= 2;  // drop limit and index
+        IP++;  // skip branch offset
+        NEXT();
+    do_plus_loop:
+        a = dpop();  // loop start
+        comma((cell)w_plus_loop_runtime);
+        comma(a - (cell)here);
+        b = dpop();  // ?DO patch location, or 0 for DO
+        if (b) *(cell *)b = (cell)here - b;
         NEXT();
     do_do:
         comma((cell)w_do_runtime);

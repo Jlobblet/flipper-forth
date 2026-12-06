@@ -148,6 +148,20 @@ ALIAS (R: ( IMMEDIATE
 \ Memory operations
 : ERASE 0 FILL ;
 : BLANK BL FILL ;
+\ Copy u chars from c-addr1 to c-addr2, lowest address first
+: CMOVE ( c-addr1 c-addr2 u -- )
+  0 ?DO
+    OVER I + C@
+    OVER I + C!
+  LOOP 2DROP ;
+\ Copy u chars from c-addr1 to c-addr2, highest address first
+: CMOVE> ( c-addr1 c-addr2 u -- )
+  ?DUP IF
+    0 SWAP 1- DO
+    OVER I + C@
+    OVER I + C!
+    -1 +LOOP
+  THEN 2DROP ;
 
 \ Convenience to hide many things
 : HIDES-DISPATCH ( addr len -- ? )

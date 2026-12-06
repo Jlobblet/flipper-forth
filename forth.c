@@ -1070,6 +1070,9 @@ run(void) {
     w_set_immediate(w_qdo);
     word_t *w_loop = create_header("LOOP", 4, &&do_loop);
     w_set_immediate(w_loop);
+    word_t *w_plus_loop_runtime = create_header("(+LOOP)", 7, &&do_plus_loop_runtime);
+    word_t *w_plus_loop = create_header("+LOOP", 5, &&do_plus_loop);
+    w_set_immediate(w_plus_loop);
     create_header("I", 1, &&do_i);
     create_header("J", 1, &&do_j);
     create_header("K", 1, &&do_k);
@@ -1134,7 +1137,7 @@ run(void) {
                     while (*p != (cell)w_exit) {
                         w = (word_t *)*p++;
                         // skip literals, branches, and 0branches
-                        if (w == w_lit || w == w_branch || w == w_0branch || w == w_loop_runtime || w == w_qdo_runtime) p++;
+                        if (w == w_lit || w == w_branch || w == w_0branch || w == w_loop_runtime || w == w_plus_loop_runtime || w == w_qdo_runtime) p++;
                         // skip strings
                         else if (w == w_s_quo_runtime) {
                             a = *p++;
