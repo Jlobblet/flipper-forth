@@ -279,10 +279,10 @@
     do_gte: SCMPBINOP(>=)
     do_eq: SCMPBINOP(==)
     do_neq: SCMPBINOP(!=)
-    do_ult: SCMPBINOP(<)
-    do_ulte: SCMPBINOP(<=)
-    do_ugt: SCMPBINOP(>)
-    do_ugte: SCMPBINOP(>=)
+    do_ult: UCMPBINOP(<)
+    do_ulte: UCMPBINOP(<=)
+    do_ugt: UCMPBINOP(>)
+    do_ugte: UCMPBINOP(>=)
     // These are for efficiency - better as code words than colon owrds
     // ( n -- n+1 )
     do_1p:
