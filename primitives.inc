@@ -258,6 +258,7 @@
         }
         dpush(aa);
         NEXT();
+    do_mod: SBINOP(%)
     do_modpow:
         bb = dpop();  // mod
         b = dpop();   // exp
