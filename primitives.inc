@@ -55,8 +55,11 @@
     do_state:
         dpush((cell)&state);
         NEXT();
-    do_here:
+    do_dp:
         dpush((cell)&here);
+        NEXT();
+    do_here:
+        dpush((cell)here);
         NEXT();
     do_latest:
         dpush((cell)&latest);

@@ -865,6 +865,7 @@ run(void) {
     w_set_hidden(w_halt);
     create_header("EXECUTE", 7, &&do_execute);
     create_header("STATE", 5, &&do_state);
+    create_header("DP", 2, &&do_dp);
     create_header("HERE", 4, &&do_here);
     create_header("LATEST", 6, &&do_latest);
     create_header("BYE", 3, &&do_bye);
