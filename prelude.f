@@ -146,8 +146,8 @@ ALIAS (R: ( IMMEDIATE
   REPEAT 3DROP T ;
 
 \ Memory operations
-: ERASE 0 FILL ;
-: BLANK BL FILL ;
+: ERASE ( c-addr u -- ) 0 FILL ;
+: BLANK ( c-addr u -- ) BL FILL ;
 \ Copy u chars from c-addr1 to c-addr2, lowest address first
 : CMOVE ( c-addr1 c-addr2 u -- )
   0 ?DO
