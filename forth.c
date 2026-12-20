@@ -986,6 +986,8 @@ run(void) {
     w_set_immediate(w_s_quo);
     word_t *w_s_quo_runtime = create_header("(S\")", 4, &&do_s_quo_runtime);
     w_set_hidden(w_s_quo_runtime);
+    word_t *w_hash_quo = create_header("#\"", 2, &&do_hash_quo);
+    w_set_immediate(w_hash_quo);
     create_header("EMIT", 4, &&do_emit);
     create_header("TYPE", 4, &&do_type);
     create_header("FILL", 4, &&do_fill);

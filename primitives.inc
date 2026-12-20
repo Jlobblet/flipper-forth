@@ -418,6 +418,16 @@
         PTR_ALIGN();
         IP = (cell *)ptr;
         NEXT();
+    do_hash_quo:
+        parse('"', &a, &b);
+        if (b > 0 && isspace(*(char *)a)) { a++; b--; }
+        if (state == COMPILE) {
+            comma((cell)w_lit);
+            comma(b);
+        } else {
+            dpush(b);
+        }
+        NEXT();
     // ( c -- )
     do_emit:
         putchar((int)(unsigned char)dpop());
